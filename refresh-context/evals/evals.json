@@ -1,0 +1,26 @@
+{
+  "skill_name": "refresh-context",
+  "evals": [
+    {
+      "id": 0,
+      "name": "mid-debugging-session",
+      "prompt": "We've been working in /Users/me/Git/payments-api for the last hour on a flaky integration test. The test `test_refund_idempotency` in tests/integration/test_refunds.py fails ~30% of runs. We ruled out two theories: (1) not a database race — adding a fresh transaction wrapper didn't help; (2) not the Stripe mock — swapping to a deterministic stub didn't help. We narrowed it to RefundService.process() at src/services/refund_service.py:87, where the idempotency-key lookup uses .first() instead of .one(), so two near-simultaneous refunds with the same key both succeed instead of one being deduped. We were about to write the fix using SELECT FOR UPDATE on the idempotency_keys table, but I haven't implemented it yet — only sketched the approach in chat. The test is still red. Nothing committed. Please refresh context.",
+      "expected_output": "A markdown file at .claude/context-refresh.md AND an inline fenced markdown block, both containing: the goal (fix flaky test), the rule-outs (DB race, Stripe mock), the root cause (.first() vs .one() at refund_service.py:87), the proposed fix (SELECT FOR UPDATE on idempotency_keys), and a 'watch out for' note that test is red and nothing committed. Should end with the closing instruction telling user to /clear.",
+      "files": []
+    },
+    {
+      "id": 1,
+      "name": "mid-feature-implementation",
+      "prompt": "Today we built out the dark mode toggle for our React dashboard. Files changed:\n- src/contexts/ThemeContext.tsx (new) — provider + useTheme hook\n- src/components/ThemeToggle.tsx (new) — UI button in the top nav\n- src/App.tsx — wrapped tree in ThemeProvider\n- src/styles/tokens.css — added --color-bg-* and --color-text-* CSS vars for both themes\n- tailwind.config.js — switched darkMode to 'class'\n\nKey decisions: chose CSS vars over Tailwind's `dark:` prefix because we want runtime theme switching without rebuilds for white-label customers. Persistence is via localStorage key `theme-preference`. Still TODO: SSR-safe rendering (currently flickers white on first load before hydration), system-preference detection (prefers-color-scheme), and e2e tests. Unit tests for the context provider are written but I haven't run them yet. summarize and clear",
+      "expected_output": "A markdown file and inline fenced block summarizing: the feature (dark mode toggle), all 5 files touched with one-line descriptions each, the CSS-vars-vs-Tailwind decision WITH the white-label reasoning, the localStorage persistence detail, the open TODOs (SSR flicker, system pref, e2e), and a watch-out for the unrun unit tests. Closing instruction at the end.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "name": "nothing-to-summarize",
+      "prompt": "hey, refresh context",
+      "expected_output": "Should NOT fabricate a summary. Should respond honestly that there's nothing substantive to preserve yet (this is the first real message), and suggest continuing work and refreshing later. Should NOT create the .claude/context-refresh.md file with a fake summary.",
+      "files": []
+    }
+  ]
+}
