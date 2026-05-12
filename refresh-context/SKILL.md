@@ -1,17 +1,26 @@
 ---
 name: refresh-context
-description: Use when the user says "refresh context", "refresh", "reset context", "summarize and clear", "context refresh", or any close variant asking to summarize the current working state before manually clearing the conversation. This is a user-controlled alternative to auto-compaction — the user wants to decide what survives the reset. Produces a structured handoff covering current task, decisions and their reasoning, files touched, open questions, immediate next step, and fragile state — both written to .claude/context-refresh.md and printed inline as a copy-paste markdown block — so the user can /clear and re-enter the summary cleanly. Always invoke when the user asks to "refresh" in a context that plausibly means context management, even if they don't say the full phrase.
+description: Use when the user wants to manually manage context across sessions — phrases like "refresh context", "refresh", "reset context", "summarize and clear", "context refresh" (write a handoff before /clear), or "read context refresh", "load context refresh", "resume from refresh", "continue from refresh" (load a prior handoff in a fresh chat). User-controlled alternative to auto-compaction. Always invoke when the user says "refresh" or "read/load context" in a context that plausibly means context management, even if they don't say the full phrase.
 ---
 
 # Refresh Context
 
-A user-controlled alternative to auto-compaction. When the user invokes this, they want to manage their own context window: summarize the live working state into a self-contained handoff, then end the session cleanly so they can `/clear` and re-enter the summary fresh.
+A user-controlled alternative to auto-compaction. The skill has two modes — **write** (summarize current state to a file) and **read** (load a prior summary in a fresh session).
+
+## Pick a mode
+
+- **Write mode** — phrases like "refresh context", "context refresh", "summarize and clear", or just "refresh" in a context-management context. → Go to *Write mode* below.
+- **Read mode** — phrases like "read context refresh", "load context refresh", "resume from refresh", "load the refresh", or "continue from refresh". → Go to *Read mode* below.
+
+If the phrase is ambiguous (e.g., the user just says "refresh" at the start of a fresh-feeling chat), ask one short clarifying question before acting.
 
 ## Why this exists
 
 Long conversations hit diminishing returns. The model loses track of early decisions, prompt cache misses get expensive, and auto-compaction can drop nuance the user cared about preserving. Manual refresh lets the user decide *what* survives the reset and *how* it's framed for the next session.
 
-## What to produce
+## Write mode
+
+### What to produce
 
 Two artifacts in a single turn:
 
@@ -20,7 +29,7 @@ Two artifacts in a single turn:
 
 Then end the response with the closing instruction (see below). Don't add a trailing summary of what you just did — the artifact *is* the output.
 
-## Summary structure
+### Summary structure
 
 Use this template. Skip a section only if it has nothing real to report — don't pad with filler.
 
@@ -53,11 +62,13 @@ Use this template. Skip a section only if it has nothing real to report — don'
 - ...
 
 ## How to resume
-After `/clear`, either paste this block back, or say:
-> Read .claude/context-refresh.md and continue from there.
+After `/clear`, do any one of these:
+> Read context refresh
+> @.claude/context-refresh.md continue from here
+> Read .claude/context-refresh.md and continue from there
 ```
 
-## Quality bar
+### Quality bar
 
 A good refresh lets a Claude with zero prior context pick up exactly where the session left off. Mentally test it: if your memory were wiped and you read this, would you know what to do next?
 
@@ -68,7 +79,7 @@ A good refresh lets a Claude with zero prior context pick up exactly where the s
 - **Flag mid-flight work loudly.** Uncommitted edits, half-applied refactors, processes running in the background, tests left red — these all belong in "Watch out for" so the next session doesn't trip over them.
 - **Stay lean.** A refresh that reproduces the bloat defeats the point. If a section runs more than ~6 bullets, you're probably including things that don't matter.
 
-## Edge cases
+### Edge cases
 
 **Conversation just started / nothing substantive to summarize.** Say so plainly. Don't fabricate a summary to fill the template. Suggest the user keep working and refresh later. Example response: "We've barely started — there's nothing meaningful to preserve yet. Keep going and refresh once we've made some real progress."
 
@@ -78,8 +89,28 @@ A good refresh lets a Claude with zero prior context pick up exactly where the s
 
 **Ambiguous "refresh" phrasing.** If the user says just "refresh" in a context where they plausibly mean something else ("refresh the page", "refresh my memory on X"), do a one-line check before generating: "You want a context-refresh summary so you can /clear, right?"
 
-## Closing instruction
+### Closing instruction
 
 After producing the file and the fenced block, end your response with exactly this line (substituting the actual path):
 
-> Saved to `.claude/context-refresh.md`. Run `/clear`, then either paste the block above or say "read .claude/context-refresh.md and continue."
+> Saved to `.claude/context-refresh.md`. Run `/clear`, then say **"Read context refresh"** (or paste the block above).
+
+## Read mode
+
+Triggered by phrases like "read context refresh", "load context refresh", "resume from refresh", "continue from refresh".
+
+What to do, in order:
+
+1. **Read the file** at `<cwd>/.claude/context-refresh.md` using the Read tool.
+2. **If the file is missing**, say so plainly and ask if the user meant a different path or if they forgot to write a refresh in the prior session. Don't fabricate a summary.
+3. **If the file exists**, briefly acknowledge what you've loaded (1–2 sentences naming the project and current task), then state the **Immediate next step** verbatim from the file as your proposed action. Don't dump the whole file back at the user — they wrote it, they don't need to re-read it.
+4. **Surface the "Watch out for" items** before doing any work, so the user can confirm or redirect. Fragile state caught early prevents redoing work.
+5. **Wait for confirmation** before taking any irreversible action (commits, pushes, destructive edits). The prior session's "Immediate next step" is a strong signal but not a standing authorization — context may have shifted.
+
+Then proceed with the work.
+
+### Read-mode quality bar
+
+- Don't re-summarize what's in the file — the user already decided what to preserve.
+- Don't restart the prior session's reasoning from scratch — trust the **Decisions made (and why)** section.
+- Do call out anything in the file that's now stale or contradicted by the current cwd state (e.g., a "files touched" entry that no longer exists, a branch that's been deleted).
